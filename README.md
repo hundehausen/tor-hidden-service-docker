@@ -24,12 +24,17 @@ A lightweight, secure Docker container for running Tor hidden services. Built on
 ## 🚀 Quick Start
 
 ```bash
-# Run with a simple web service
-docker run -d --name my-tor-service \
+# Create a network and a web service to expose
+docker network create tor-net
+docker run -d --name web --network tor-net nginx:alpine
+
+# Run Tor; the volume keeps the .onion address across restarts
+docker run -d --name my-tor-service --network tor-net \
   -e HS_WEB=web:80:80 \
+  -v tor-data:/var/lib/tor \
   ghcr.io/hundehausen/tor-hidden-service:latest
 
-# View your .onion address
+# View your .onion address (printed about 10 seconds after start)
 docker logs my-tor-service
 ```
 
@@ -51,7 +56,7 @@ docker compose logs -f tor
 - 🔎 **Auto-discovery** - Onion addresses displayed in logs
 - 🔑 **Key persistence** - Reuse existing keys across restarts
 - 💓 **Health checks** - Built-in container health monitoring
-- 🛑 **Graceful shutdown** - Proper SIGTERM/SIGINT handling with 30s timeout
+- 🛑 **Graceful shutdown** - Tor handles SIGTERM/SIGINT and exits cleanly on `docker stop`
 - 🏗️ **Multi-arch** - Supports linux/amd64 and linux/arm64
 
 ## ⚙️ How It Works
@@ -66,10 +71,13 @@ docker compose logs -f tor
 ### Basic Usage
 
 ```bash
-docker run -d --name tor-hidden-service \
+docker run -d --name tor-hidden-service --network tor-net \
   -e HS_WEB=web-container:80:80 \
+  -v tor-data:/var/lib/tor \
   ghcr.io/hundehausen/tor-hidden-service:latest
 ```
+
+`web-container` must be reachable from the Tor container, for example by running both on the same Docker network. Without the volume, a new `.onion` address is generated on every recreate.
 
 ### Docker Compose
 
@@ -181,10 +189,13 @@ You can also pass services as arguments:
 
 ```bash
 docker run -d \
+  -v tor-data:/var/lib/tor \
   ghcr.io/hundehausen/tor-hidden-service:latest \
   web:web-container:80:80 \
   api:api-container:8080:80
 ```
+
+When every argument is a service definition, the container starts Tor with those services. Any other argument is run as the command instead, as in `docker run <image> sh`.
 
 ### Custom torrc directives
 
@@ -462,7 +473,7 @@ Returns SLSA v0.2 JSON with the source repo URL, commit SHA, builder version, an
 
 1. Verify Tor bootstrap: `docker logs tor-hidden-service | grep "Bootstrapped 100%"`
 2. Check service configuration: `docker exec tor-hidden-service cat /var/lib/tor/torrc`
-3. Ensure target container is reachable: `docker exec tor-hidden-service ping web`
+3. Ensure target container is reachable: `docker exec tor-hidden-service nc -z -w 3 web 80` (replace `80` with the target port). `ping` does not work because the container runs as the unprivileged `tor` user.
 
 ### Onion address keeps changing
 

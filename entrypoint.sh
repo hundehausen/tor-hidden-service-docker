@@ -340,9 +340,13 @@ EOF
 
 # Process command line arguments
 # Format: [SERVICE_NAME]:[TARGET_HOST]:[TARGET_PORT]:[VIRTUAL_PORT]
+# Arguments in this form are service definitions. When every argument is one,
+# Tor is started with the generated config (see the end of this script).
+service_arg_count=0
 for arg in "$@"; do
     case "$arg" in
         *:*:*)
+            service_arg_count=$((service_arg_count + 1))
             service_name=$(printf '%s' "$arg" | cut -d: -f1)
             target_host=$(printf '%s' "$arg" | cut -d: -f2)
             target_port=$(printf '%s' "$arg" | cut -d: -f3)
@@ -409,8 +413,9 @@ print_onion_addresses &
 
 echo "Starting Tor..."
 
-# If no arguments were provided, run Tor with the generated config
-if [ $# -eq 0 ]; then
+# If no arguments were provided, or all of them are service definitions,
+# run Tor with the generated config
+if [ "$service_arg_count" -eq "$#" ]; then
     exec tor -f "$TORRC_FILE"
 fi
 
