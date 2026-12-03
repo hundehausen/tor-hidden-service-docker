@@ -296,10 +296,16 @@ create_hidden_service() {
     echo "Configured hidden service for $service_name: $target_host:$target_port -> $virtual_port"
 }
 
+# Services declared in this run (valid name seen), used to reject orphaned
+# HSAUTH_* variables
+declared_services=" "
+
 # Process environment variables for hidden services
 # Format: HS_[SERVICE_NAME]=[TARGET_HOST]:[TARGET_PORT]:[VIRTUAL_PORT]
 # Example: HS_WEB=web:80:80
-env | grep '^HS_' | while IFS= read -r var; do
+# Heredoc, not a pipe: the loop must run in this shell so that
+# declared_services is visible to the HSAUTH_* check below.
+while IFS= read -r var; do
     # Skip if variable is empty or malformed
     [ -z "$var" ] && continue
     
@@ -309,6 +315,7 @@ env | grep '^HS_' | while IFS= read -r var; do
     
     # Validate service name (prevents path traversal)
     validate_service_name "$service_name" || continue
+    declared_services="$declared_services$service_name "
     
     # Parse the value - must have at least HOST:PORT
     target_host=$(printf '%s' "$value" | cut -d: -f1)
@@ -327,7 +334,9 @@ env | grep '^HS_' | while IFS= read -r var; do
     fi
     
     create_hidden_service "$service_name" "$target_host" "$target_port" "$virtual_port"
-done
+done <<EOF
+$(env | grep '^HS_')
+EOF
 
 # Process command line arguments
 # Format: [SERVICE_NAME]:[TARGET_HOST]:[TARGET_PORT]:[VIRTUAL_PORT]
@@ -341,6 +350,7 @@ for arg in "$@"; do
 
             # Validate all inputs
             validate_service_name "$service_name" || continue
+            declared_services="$declared_services$service_name "
             validate_hostname "$target_host" "$service_name" || continue
             validate_port "$target_port" "$service_name" || continue
             if [ -n "$virtual_port" ]; then
@@ -351,6 +361,34 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+# Refuse HSAUTH_* variables that do not belong to a declared service: their
+# keys would be ignored and the service would start without client authorization.
+validate_client_auth_vars() {
+    local expected=" "
+    local service
+    local auth_var
+
+    for service in $declared_services; do
+        expected="$expected HSAUTH_$(printf '%s' "$service" | tr '-' '_') "
+    done
+
+    for auth_var in $(env | grep '^HSAUTH_' | cut -d= -f1); do
+        case "$expected" in
+            *" $auth_var "*) ;;
+            *)
+                echo "ERROR: $auth_var does not match any configured service" >&2
+                echo "ERROR: Every HSAUTH_<SERVICE> must have a matching HS_<SERVICE>" >&2
+                echo "ERROR: (hyphens in service names become underscores) or remove $auth_var" >&2
+                return 1
+                ;;
+        esac
+    done
+
+    return 0
+}
+
+validate_client_auth_vars
 
 # Print all onion addresses after a short delay to allow Tor to generate them
 print_onion_addresses() {

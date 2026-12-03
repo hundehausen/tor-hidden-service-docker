@@ -248,6 +248,7 @@ services:
 - **The list is complete**: `.auth` files are rewritten at every start, so a removed client loses access at the next start.
 - **Unset or empty** leaves `authorized_clients` untouched: keys from earlier starts and hand-placed keys keep working. To turn client authorization off, also delete the `.auth` files.
 - **Anything else** (an invalid entry, a duplicate name, no client) stops the container.
+- **Typos fail loudly**: an `HSAUTH_<SERVICE>` with no matching `HS_<SERVICE>` also stops the container, so a misspelt name cannot silently leave a service public.
 
 Hyphens in service names become underscores (`HS_MY-API` → `HSAUTH_MY_API`).
 
@@ -298,7 +299,7 @@ The entrypoint script validates all inputs:
 - **Service names** - Alphanumeric, hyphens, and underscores only (max 64 chars)
 - **Ports** - Numeric, range 1-65535
 - **Hostnames** - No shell metacharacters allowed
-- **Client authorization** - Client names alphanumeric, hyphens, and underscores only; keys 52 base32 characters
+- **Client authorization** - Client names alphanumeric, hyphens, and underscores only; keys 52 base32 characters; `HSAUTH_*` must match a configured service
 - **Path traversal** - Prevented via allowlist and path verification
 
 ## 🔑 Key Persistence
