@@ -10,14 +10,10 @@ LABEL description="Tor Hidden Service Docker Image"
 # newest revision per branch, so when a pinned package disappears from v3.24,
 # bump it here and rebuild: https://pkgs.alpinelinux.org/packages?branch=v3.24
 ENV TOR_VERSION=0.4.9.18-r0
-ENV CURL_VERSION=8.23.0-r0
-ENV CA_CERTIFICATES_VERSION=20261020-r0
 
 # Install packages & Create directory
 RUN apk add --no-cache \
     tor=${TOR_VERSION} \
-    curl=${CURL_VERSION} \
-    ca-certificates=${CA_CERTIFICATES_VERSION} \
     && chown -R tor:tor /var/lib/tor/ \
     && chmod -R 700 /var/lib/tor/ \
     && rm -rf /var/cache/apk/*
@@ -29,8 +25,9 @@ COPY --chown=tor:tor entrypoint.sh /entrypoint.sh
 # Make the entrypoint script executable
 RUN chmod +x /entrypoint.sh
 
+# tor-resolve uses the same SOCKS proxy and needs no curl/TLS stack
 HEALTHCHECK --interval=300s --timeout=3s \
-CMD curl -sS --socks5-hostname localhost:9050 https://check.torproject.org/ | grep -q Congratulations
+CMD tor-resolve -4 check.torproject.org 127.0.0.1:9050 >/dev/null
 
 # Expose the Tor SOCKS port
 EXPOSE 9050

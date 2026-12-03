@@ -44,7 +44,7 @@ docker compose logs -f tor
 
 ## ✨ Features
 
-- 🪶 **Minimal footprint** - Alpine Linux base (~44MB)
+- 🪶 **Minimal footprint** - Alpine Linux base (~12MB)
 - 🎛️ **Easy hidden services** - Configure via environment variables
 - 🔒 **Security-first** - Runs as non-root user with minimal privileges
 - 🛡️ **Input validation** - Defense-in-depth against path traversal and injection
@@ -400,7 +400,7 @@ The container includes a health check that verifies Tor network connectivity:
 
 - **Interval:** 300 seconds (5 minutes)
 - **Timeout:** 3 seconds
-- **Test:** Connects to `check.torproject.org` via SOCKS proxy
+- **Test:** Resolves `check.torproject.org` through the SOCKS proxy with `tor-resolve`
 
 Check health status:
 
@@ -421,10 +421,10 @@ Every published image on `ghcr.io/hundehausen/tor-hidden-service` ships with thr
 Rebuilds resolve the same bytes:
 
 - **Base image** — `alpine:3.24` pinned by digest in the `Dockerfile`
-- **Alpine packages** — `tor`, `curl`, and `ca-certificates` pinned to exact versions via the `*_VERSION` env vars
+- **Alpine package** — `tor` pinned to an exact version via the `TOR_VERSION` env var
 - **GitHub Actions** — pinned to commit SHAs
 
-Dependabot raises PRs for base-image digest and Actions updates. It cannot track `apk` packages, so those are bumped manually ([pkgs.alpinelinux.org](https://pkgs.alpinelinux.org/packages?name=tor&branch=v3.24)). If a build fails with `unable to select packages`, a pinned revision was removed from the v3.24 branch — update the `*_VERSION` values in the `Dockerfile`.
+Dependabot raises PRs for base-image digest and Actions updates. It cannot track `apk` packages, so `TOR_VERSION` is bumped manually ([pkgs.alpinelinux.org](https://pkgs.alpinelinux.org/packages?name=tor&branch=v3.24)). If a build fails with `unable to select packages`, a pinned revision was removed from the v3.24 branch — update `TOR_VERSION` in the `Dockerfile`.
 
 ### Verifying the signature
 
